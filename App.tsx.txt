@@ -1,0 +1,85 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { UserProgress } from './types';
+import { INITIAL_PRACTICES, CYCLE_DURATION_DAYS, CYCLE_START_DATE } from './constants';
+import { getMotivationalPhrase } from './services/geminiService';
+import PracticeCard from './components/PracticeCard';
+
+declare const confetti: any;
+
+const App: React.FC = () => {
+  const [progress, setProgress] = useState<UserProgress>(() => {
+    const saved = localStorage.getItem('zen_tracker_v1');
+    return saved ? JSON.parse(saved) : { cycleStartDate: CYCLE_START_DATE, practices: INITIAL_PRACTICES };
+  });
+
+  const [motivation, setMotivation] = useState<string>('');
+  const [showToast, setShowToast] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const today = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    localStorage.setItem('zen_tracker_v1', JSON.stringify(progress));
+  }, [progress]);
+
+  const triggerCelebration = useCallback(() => {
+    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+  }, []);
+
+  const handleToggle = async (id: string) => {
+    const practice = progress.practices.find(p => p.id === id);
+    if (!practice) return;
+
+    const isDone = practice.completedDays.includes(today);
+    const newPractices = progress.practices.map(p => {
+      if (p.id === id) {
+        return {
+          ...p,
+          completedDays: isDone ? p.completedDays.filter(d => d !== today) : [...p.completedDays, today]
+        };
+      }
+      return p;
+    });
+
+    setProgress(prev => ({ ...prev, practices: newPractices }));
+
+    if (!isDone) {
+      triggerCelebration();
+      setLoading(true);
+      setShowToast(true);
+      const phrase = await getMotivationalPhrase(practice.name);
+      setMotivation(phrase);
+      setLoading(false);
+      setTimeout(() => setShowToast(false), 5000);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-20 p-4">
+      <header className="max-w-md mx-auto mb-8 text-center pt-8">
+        <h1 className="text-3xl font-bold text-slate-800">Zen Tracker</h1>
+        <p className="text-slate-500 mt-2">Период: 15 дек — 15 фев</p>
+      </header>
+
+      <div className="max-w-md mx-auto space-y-4">
+        {progress.practices.map(p => (
+          <PracticeCard 
+            key={p.id} 
+            practice={p} 
+            isTodayDone={p.completedDays.includes(today)} 
+            onToggle={handleToggle} 
+          />
+        ))}
+      </div>
+
+      {showToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-sm bg-white p-4 rounded-2xl shadow-2xl border flex items-center gap-4 animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="text-2xl">✨</div>
+          <p className="text-sm font-medium text-slate-700">{loading ? 'Загружаю мотивацию...' : motivation}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default App;

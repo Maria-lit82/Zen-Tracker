@@ -1,0 +1,18 @@
+import React from 'react';
+
+const ProgressBar: React.FC<{ current: number, total: number }> = ({ current, total }) => {
+  const percent = Math.min(100, Math.round((current / total) * 100));
+  return (
+    <div>
+      <div className="flex justify-between text-[10px] text-slate-400 mb-1">
+        <span>Прогресс</span>
+        <span>{current} / {total} дн.</span>
+      </div>
+      <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div className="h-full bg-indigo-500 transition-all" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  );
+};
+
+export default ProgressBar;
